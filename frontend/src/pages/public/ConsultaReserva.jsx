@@ -19,7 +19,7 @@ import Spinner from '../../components/ui/Spinner.jsx';
 import { reservaService } from '../../services/reservaService.js';
 import AlterarReservaModal from '../../components/reservas/AlterarReservaModal.jsx';
 import { useToast } from '../../contexts/ToastContext.jsx';
-import { formatarDataLonga } from '../../utils/formatters.js';
+import { apenasDigitos, formatarCpfEntrada, formatarDataLonga } from '../../utils/formatters.js';
 
 export default function ConsultaReserva() {
   const { toast } = useToast();
@@ -28,7 +28,10 @@ export default function ConsultaReserva() {
   const [carregando, setCarregando] = useState(false);
   const [buscou, setBuscou] = useState(false);
   const [erro, setErro] = useState('');
-  const [cancelando, setCancelando] = useState(null);
+  const [solicitando, setSolicitando] = useState(null);
+  const [cpfSolicitacao, setCpfSolicitacao] = useState('');
+  const [erroCpf, setErroCpf] = useState('');
+  const [enviandoSolicitacao, setEnviandoSolicitacao] = useState(false);
   const [alterando, setAlterando] = useState(null);
 
   async function buscar(evento) {
@@ -50,19 +53,34 @@ export default function ConsultaReserva() {
     }
   }
 
-  async function confirmarCancelamento() {
-    if (!cancelando) return;
+  function abrirSolicitacao(reserva) {
+    setCpfSolicitacao('');
+    setErroCpf('');
+    setSolicitando(reserva);
+  }
+
+  async function enviarSolicitacao() {
+    if (!solicitando) return;
+    if (apenasDigitos(cpfSolicitacao).length !== 11) {
+      setErroCpf('Informe os 11 dígitos do CPF do titular.');
+      return;
+    }
+    setEnviandoSolicitacao(true);
+    setErroCpf('');
     try {
-      await reservaService.cancelarPublico(cancelando.id, cancelando.codigo_reserva);
-      toast.success('Reserva cancelada com sucesso.');
-      setReservas((atual) =>
-        atual.map((item) =>
-          item.id === cancelando.id ? { ...item, status: 'cancelado', status_label: 'Cancelado' } : item,
-        ),
-      );
-      setCancelando(null);
+      await reservaService.solicitarCancelamento(solicitando.id, {
+        cpf: cpfSolicitacao,
+        termo: termo.trim(),
+      });
+      toast.success('Solicitação enviada! Sua reserva continua ativa até a aprovação da equipe.');
+      setSolicitando(null);
+      setCpfSolicitacao('');
+      await buscar();
     } catch (err) {
+      setErroCpf(err.message);
       toast.error(err.message);
+    } finally {
+      setEnviandoSolicitacao(false);
     }
   }
 
@@ -72,8 +90,9 @@ export default function ConsultaReserva() {
         <p className="eyebrow mb-4">Sua reserva</p>
         <h1 className="heading-serif text-4xl text-ivory sm:text-5xl">Consulte e gerencie</h1>
         <p className="mt-4 text-sm leading-relaxed text-ivory/50">
-          Informe o telefone usado na reserva ou o código recebido para ver o status, alterar o
-          horário ou cancelar — respeitando o prazo definido pela casa.
+          Informe o telefone usado na reserva ou o código recebido para ver o status ou alterar o
+          horário. Para cancelar, envie uma solicitação com o CPF do titular: a reserva só será
+          cancelada após a aprovação da equipe.
         </p>
       </div>
 
@@ -131,14 +150,14 @@ export default function ConsultaReserva() {
                         Alterar
                       </Button>
                     )}
-                    {reserva.pode_cancelar && (
+                    {reserva.pode_solicitar_cancelamento && (
                       <Button
                         size="sm"
                         variant="danger"
                         icon={XCircle}
-                        onClick={() => setCancelando(reserva)}
+                        onClick={() => abrirSolicitacao(reserva)}
                       >
-                        Cancelar
+                        Solicitar cancelamento
                       </Button>
                     )}
                   </div>
@@ -150,10 +169,17 @@ export default function ConsultaReserva() {
                   <p className="flex items-center gap-2"><Users size={15} className="text-gold" />Mesa {reserva.numero_mesa} · {reserva.qtd_pessoas} pessoa(s)</p>
                 </div>
 
-                {!reserva.pode_alterar && !['cancelado'].includes(reserva.status) && (
+                {reserva.possui_solicitacao_pendente && (
+                  <p className="mt-4 flex items-center gap-2 rounded-lg border border-gold/25 bg-gold/10 px-3 py-2 text-xs text-gold-light">
+                    <Clock3 size={14} /> Solicitação de cancelamento pendente de aprovação. Sua
+                    reserva continua ativa.
+                  </p>
+                )}
+
+                {!reserva.pode_alterar && !reserva.possui_solicitacao_pendente && !['cancelado'].includes(reserva.status) && (
                   <p className="mt-4 text-xs text-ivory/40">
-                    O prazo para alteração ou cancelamento já foi encerrado. Fale com a equipe pelo
-                    WhatsApp se precisar de ajuda.
+                    O prazo para alteração ou solicitação de cancelamento já foi encerrado. Fale com
+                    a equipe pelo WhatsApp se precisar de ajuda.
                   </p>
                 )}
               </article>
@@ -168,27 +194,46 @@ export default function ConsultaReserva() {
         )}
       </div>
 
-      {cancelando && (
+      {solicitando && (
         <Modal
           aberto
-          onClose={() => setCancelando(null)}
-          titulo="Cancelar reserva"
-          subtitulo={cancelando.codigo_reserva}
+          onClose={() => setSolicitando(null)}
+          titulo="Solicitar cancelamento"
+          subtitulo={`Reserva ${solicitando.codigo_reserva}`}
           rodape={
             <>
-              <Button variant="ghost" onClick={() => setCancelando(null)}>Voltar</Button>
-              <Button variant="danger" icon={XCircle} onClick={confirmarCancelamento}>
-                Confirmar cancelamento
+              <Button variant="ghost" onClick={() => setSolicitando(null)}>Voltar</Button>
+              <Button
+                variant="danger"
+                icon={XCircle}
+                loading={enviandoSolicitacao}
+                onClick={enviarSolicitacao}
+              >
+                Enviar solicitação
               </Button>
             </>
           }
         >
           <p className="text-sm leading-relaxed text-ivory/65">
-            Tem certeza de que deseja cancelar a reserva de{' '}
-            <strong className="text-ivory">{cancelando.nome_completo}</strong> para{' '}
-            {formatarDataLonga(cancelando.data_reserva)} às {cancelando.hora_inicio}?
+            Informe o CPF do titular da reserva de{' '}
+            <strong className="text-ivory">{solicitando.nome_completo}</strong> para{' '}
+            {formatarDataLonga(solicitando.data_reserva)} às {solicitando.hora_inicio}.
           </p>
-          <p className="mt-3 text-xs text-gold/80">Esta ação registrará o cancelamento no histórico.</p>
+          <div className="mt-5 rounded-xl bg-ivory p-4">
+            <Input
+              label="CPF do titular"
+              placeholder="000.000.000-00"
+              inputMode="numeric"
+              autoComplete="off"
+              value={cpfSolicitacao}
+              onChange={(evento) => setCpfSolicitacao(formatarCpfEntrada(evento.target.value))}
+              error={erroCpf}
+              hint="O CPF é conferido no servidor contra o cadastro da reserva."
+            />
+          </div>
+          <p className="mt-4 text-xs text-gold/80">
+            A reserva não será cancelada agora. Um administrador precisará aprovar a solicitação.
+          </p>
         </Modal>
       )}
 

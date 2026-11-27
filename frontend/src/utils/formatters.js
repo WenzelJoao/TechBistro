@@ -19,6 +19,21 @@ export const STATUS_META = {
     badge: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
     dot: 'bg-orange-400',
   },
+  pendente: {
+    label: 'Pendente',
+    badge: 'bg-gold/15 text-gold-light border-gold/30',
+    dot: 'bg-gold',
+  },
+  aprovada: {
+    label: 'Aprovada',
+    badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    dot: 'bg-emerald-400',
+  },
+  recusada: {
+    label: 'Recusada',
+    badge: 'bg-white/10 text-ivory/70 border-white/20',
+    dot: 'bg-ivory/60',
+  },
 };
 
 export const CATEGORIAS = [
@@ -85,6 +100,17 @@ export function formatarDataHora(valor) {
 
 export function apenasDigitos(valor = '') {
   return String(valor).replace(/\D/g, '');
+}
+
+/** Máscara progressiva de CPF enquanto o cliente digita. */
+export function formatarCpfEntrada(valor = '') {
+  const digitos = apenasDigitos(valor).slice(0, 11);
+  if (digitos.length <= 3) return digitos;
+  if (digitos.length <= 6) return `${digitos.slice(0, 3)}.${digitos.slice(3)}`;
+  if (digitos.length <= 9) {
+    return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6)}`;
+  }
+  return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9)}`;
 }
 
 export function formatarTelefone(valor = '') {

@@ -34,6 +34,15 @@ export const reservaRepository = {
     return rows[0] || null;
   },
 
+  /** Bloqueia a reserva (e seus joins) para decisões que alteram status. */
+  async buscarPorIdParaAtualizar(id, connection) {
+    const [linhas] = await connection.execute(
+      `${SELECT_RESERVA} WHERE r.id = ? LIMIT 1 FOR UPDATE`,
+      [id],
+    );
+    return linhas[0] || null;
+  },
+
   async buscarPorCodigo(codigo) {
     const rows = await query(`${SELECT_RESERVA} WHERE r.codigo_reserva = ? LIMIT 1`, [codigo]);
     return rows[0] || null;

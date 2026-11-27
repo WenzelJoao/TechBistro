@@ -12,6 +12,7 @@ import NotFound from './pages/public/NotFound.jsx';
 
 import Dashboard from './pages/private/Dashboard.jsx';
 import Agendamentos from './pages/private/Agendamentos.jsx';
+import SolicitacoesCancelamento from './pages/private/SolicitacoesCancelamento.jsx';
 import Comandas from './pages/private/Comandas.jsx';
 import CardapioAdmin from './pages/private/CardapioAdmin.jsx';
 import MesasAdmin from './pages/private/MesasAdmin.jsx';
@@ -40,6 +41,10 @@ export default function App() {
           <Route path="admin/comandas" element={<Comandas />} />
 
           <Route element={<ProtectedRoute permissoes={['admin']} />}>
+            <Route
+              path="admin/solicitacoes-cancelamento"
+              element={<SolicitacoesCancelamento />}
+            />
             <Route path="admin/usuarios" element={<AreaInterna />} />
             <Route path="admin/cardapio" element={<CardapioAdmin />} />
             <Route path="admin/mesas" element={<MesasAdmin />} />

@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarRange,
   ChefHat,
+  ClipboardCheck,
   ClipboardList,
   LayoutDashboard,
   LogOut,
@@ -19,6 +20,12 @@ import { useAuth } from '../../contexts/AuthContext.jsx';
 const ITENS = [
   { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, fim: true },
   { to: '/admin/agendamentos', label: 'Agendamentos', icon: CalendarRange },
+  {
+    to: '/admin/solicitacoes-cancelamento',
+    label: 'Solicitações de cancelamento',
+    icon: ClipboardCheck,
+    admin: true,
+  },
   { to: '/admin/comandas', label: 'Comandas', icon: ReceiptText },
   { to: '/admin/usuarios', label: 'Equipe / Usuários', icon: Users, admin: true },
   { to: '/admin/cardapio', label: 'Cardápio', icon: UtensilsCrossed, admin: true },

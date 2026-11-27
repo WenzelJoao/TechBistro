@@ -8,8 +8,8 @@ export const reservaService = {
 
   consultar: (termo) => extrairDados(api.get('/reservas/consulta', { params: { termo } })),
 
-  cancelarPublico: (id, termo) =>
-    extrairDados(api.patch(`/reservas/${id}/cancelar-publico`, { termo })),
+  solicitarCancelamento: (id, dados) =>
+    extrairDados(api.post(`/reservas/${id}/solicitar-cancelamento`, dados)),
 
   alterarPublico: (id, dados) =>
     extrairDados(api.patch(`/reservas/${id}/alterar-publico`, dados)),

@@ -1,4 +1,5 @@
 import { reservaService } from '../services/reservaService.js';
+import { AppError } from '../utils/AppError.js';
 import { exigirCampos } from '../utils/validation.js';
 import { created, ok } from '../utils/response.js';
 
@@ -22,10 +23,12 @@ export const reservaController = {
     return ok(res, reservas);
   },
 
-  async cancelarPublico(req, res) {
-    exigirCampos(req.body, ['termo']);
-    const reserva = await reservaService.cancelarPublico(req.params.id, req.body.termo);
-    return ok(res, reserva, 'Reserva cancelada com sucesso.');
+  /** Rota antiga mantida apenas para responder com uma mensagem explícita de bloqueio. */
+  async cancelarPublicoBloqueado() {
+    throw AppError.forbidden(
+      'Cancelamento direto não é permitido. Envie uma solicitação com o CPF do titular para aprovação da equipe.',
+      'CANCELAMENTO_DIRETO_BLOQUEADO',
+    );
   },
 
   async alterarPublico(req, res) {

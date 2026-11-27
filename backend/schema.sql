@@ -12,6 +12,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS pedido_itens;
 DROP TABLE IF EXISTS pedidos_comandas;
 DROP TABLE IF EXISTS logs_auditoria;
+DROP TABLE IF EXISTS solicitacoes_cancelamento;
 DROP TABLE IF EXISTS reservas;
 DROP TABLE IF EXISTS produtos;
 DROP TABLE IF EXISTS mesas;
@@ -76,6 +77,40 @@ CREATE TABLE reservas (
   INDEX idx_reserva_data_hora (data_reserva, hora_inicio, hora_fim),
   INDEX idx_reserva_status (status),
   INDEX idx_reserva_codigo (codigo_reserva)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Solicitações de cancelamento (fluxo com aprovação administrativa)
+-- A reserva só é cancelada quando um administrador aprova a solicitação.
+-- ------------------------------------------------------------
+CREATE TABLE solicitacoes_cancelamento (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  reserva_id      INT UNSIGNED NOT NULL,
+  codigo_reserva  VARCHAR(24) NOT NULL,
+  nome_titular    VARCHAR(150) NOT NULL,
+  telefone        VARCHAR(20) NOT NULL,
+  data_reserva    DATE NOT NULL,
+  hora_inicio     TIME NOT NULL,
+  hora_fim        TIME NOT NULL,
+  -- Apenas os dois últimos dígitos: nunca armazenamos o CPF completo nesta tabela.
+  cpf_final       VARCHAR(2) NULL,
+  solicitado_em   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  status          ENUM('pendente', 'aprovada', 'recusada') NOT NULL DEFAULT 'pendente',
+  decidido_em     TIMESTAMP NULL,
+  decidido_por    INT UNSIGNED NULL,
+  decisao_motivo  VARCHAR(300) NULL,
+  -- Coluna gerada: NULL quando a solicitação não está pendente.
+  -- O índice único impede duas pendências para a mesma reserva no próprio banco.
+  pendente_unica  TINYINT UNSIGNED GENERATED ALWAYS AS (
+                    CASE WHEN status = 'pendente' THEN 1 ELSE NULL END
+                  ) STORED,
+  CONSTRAINT fk_solicitacao_reserva
+    FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_solicitacao_decidente
+    FOREIGN KEY (decidido_por) REFERENCES usuarios(id) ON DELETE SET NULL,
+  UNIQUE KEY uq_solicitacao_pendente (reserva_id, pendente_unica),
+  INDEX idx_solicitacao_status_data (status, solicitado_em),
+  INDEX idx_solicitacao_reserva (reserva_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------

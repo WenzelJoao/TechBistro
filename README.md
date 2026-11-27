@@ -69,7 +69,7 @@ routes → controllers → services → repositories → MySQL
 - Reserva em 3 etapas: data/pessoas → horário disponível → dados do cliente.
 - Horários indisponíveis são exibidos com motivo e sugestões de alternativas próximas.
 - Código único por reserva (`TB-YYYYMMDD-XXXX`), enviado na tela de confirmação.
-- Consulta por código **ou** telefone, com alteração e cancelamento dentro do prazo.
+- Consulta por código **ou** telefone, com alteração dentro do prazo. O cancelamento é feito por solicitação com CPF e aprovação administrativa; a resposta pública nunca devolve o CPF.
 - Botão flutuante de WhatsApp e links `wa.me` com mensagem pré-formatada.
 - Toasts, skeletons/spinners e estados vazios em todas as operações.
 
@@ -77,7 +77,7 @@ routes → controllers → services → repositories → MySQL
 
 - Login com sessão persistida e refresh do perfil via `/auth/me`.
 - **Funcionário:** visão geral, agendamentos (confirmar/cancelar) e comandas.
-- **Admin:** tudo do funcionário + cardápio, mesas, configurações, auditoria, exclusões, PDF e **gestão de usuários/equipe**.
+- **Admin:** tudo do funcionário + solicitações de cancelamento (aprovar/recusar), cardápio, mesas, configurações, auditoria, exclusões, PDF e **gestão de usuários/equipe**.
 - **Equipe:** aba “Equipe / Usuários” exclusiva para admin, com cadastro (nome, e-mail, senha e perfil), listagem e auditoria de cada criação.
 - Dashboard com KPIs, fluxo de salão, status das reservas e produtos mais pedidos.
 - Exportação de relatório gerencial em PDF com filtro de período.
@@ -94,6 +94,9 @@ TechBistro/
 │   ├── .env.example
 │   ├── package.json
 │   ├── schema.sql                         # DDL + seeds completos
+│   ├── migrations/
+│   │   ├── aplicar.js                     # Aplica migrations idempotentes
+│   │   └── 001_solicitacoes_cancelamento.sql
 │   └── src/
 │       ├── app.js                         # Express: CORS, JSON, rotas, erros
 │       ├── server.js                      # listen + teste de conexão MySQL
@@ -108,7 +111,8 @@ TechBistro/
 │       │   ├── mesa.routes.js
 │       │   ├── comanda.routes.js
 │       │   ├── admin.routes.js
-│       │   └── usuarioRoutes.js             # GET/POST /api/usuarios (admin)
+│       │   ├── usuarioRoutes.js             # GET/POST /api/usuarios (admin)
+│       │   └── solicitacaoCancelamento.routes.js # Aprovar/recusar (admin)
 │       ├── middlewares/
 │       │   ├── authMiddleware.js          # authenticate
 │       │   ├── roleMiddleware.js          # isAdmin / adminOnly / staffOnly
@@ -161,7 +165,14 @@ mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS techbistro CHARACTER SET utf8
 mysql -u root -p techbistro < backend/schema.sql
 ```
 
-O `schema.sql` cria todas as tabelas, índices, foreign keys e já insere:
+Para um banco que já existe, aplique somente a migration (idempotente, sem apagar dados):
+
+```bash
+cd backend
+node migrations/aplicar.js
+```
+
+O `schema.sql` cria todas as tabelas (incluindo `solicitacoes_cancelamento`), índices, foreign keys e já insere:
 
 - 2 usuários (1 admin, 1 funcionário)
 - 8 mesas
@@ -249,8 +260,9 @@ As senhas estão armazenadas como hashes bcrypt reais no `schema.sql`.
 - **Limite global:** `ocupantes + pessoas` não pode ultrapassar `capacidade_por_horario` para faixas sobrepostas; quando excede, o motivo `LIMITE_ATINGIDO` é devolvido.
 - **Slots:** gerados entre abertura e fechamento do dia da semana, respeitando `intervalo_minutos`.
 - **Dias fechados:** horários inativos geram erro `DIA_FECHADO` com sugestão de datas próximas na UI.
-- **Código único:** `TB-YYYYMMDD-XXXX`, usado para consulta e alteração/cancelamento pelo cliente.
-- **Prazo:** `cancelamento_horas` define até quando o cliente pode alterar ou cancelar; a API devolve `pode_alterar` e `pode_cancelar`.
+- **Código único:** `TB-YYYYMMDD-XXXX`, usado para consulta e alteração pelo cliente.
+- **Prazo:** `cancelamento_horas` define até quando o cliente pode alterar ou solicitar cancelamento; a API devolve `pode_alterar` e `pode_solicitar_cancelamento`.
+- **Cancelamento seguro:** o cliente informa o CPF do titular, comparado no servidor ao CPF cadastrado na reserva. A solicitação é gravada como `pendente`, sem excluir nem cancelar a reserva; apenas um admin autenticado pode aprová-la (cancela a reserva) ou recusá-la (mantém ativa). Um índice único por reserva impede duas pendências. A tabela guarda só os 2 últimos dígitos do CPF validado e a consulta pública não devolve o campo `cpf`.
 - **Confirmação:** ao confirmar, o backend gera o link `wa.me/<DDI+numero>` com a mensagem:
   `Olá, [Nome]! Sua reserva no TechBistro está confirmada para [Data] às [Horário] (Mesa [X] para [Y] pessoas).`
 - **Auditoria:** criação, confirmação, cancelamento, alteração de mesa/data, exclusões, comandas, configurações e criação de usuários são registrados com usuário e referência.
@@ -283,13 +295,17 @@ Base URL: `http://localhost:3001/api`
 | GET | `/reservas/disponibilidade?data&pessoas` | público | Slots e mesas sugeridas |
 | POST | `/reservas` | público | Criar reserva |
 | GET | `/reservas/consulta?termo` | público | Consultar por código ou telefone |
-| PATCH | `/reservas/:id/cancelar-publico` | público | Cancelar com termo de propriedade |
+| POST | `/reservas/:id/solicitar-cancelamento` | público | Solicitar cancelamento com CPF (não cancela a reserva) |
 | PATCH | `/reservas/:id/alterar-publico` | público | Alterar data/horário/pessoas |
 | GET | `/reservas` | staff | Listar com filtros `data`/`status` |
 | PATCH | `/reservas/:id/confirmar` | staff | Confirmar e gerar link do WhatsApp |
 | PATCH | `/reservas/:id/cancelar` | staff | Cancelar |
 | PATCH | `/reservas/:id/mesa` | admin | Alterar mesa |
-| DELETE | `/reservas/:id` | admin | Excluir histórico |
+| DELETE | `/reservas/:id` | admin | Excluir histórico (bloqueado se houver solicitações) |
+| GET | `/solicitacoes-cancelamento?status=pendente\|historico` | admin | Listar pendentes ou histórico |
+| GET | `/solicitacoes-cancelamento/:id` | admin | Detalhes da solicitação |
+| PATCH | `/solicitacoes-cancelamento/:id/aprovar` | admin | Aprovar e cancelar a reserva |
+| PATCH | `/solicitacoes-cancelamento/:id/recusar` | admin | Recusar e manter a reserva ativa |
 | GET | `/menu` | público | Cardápio ativo |
 | GET/POST/PUT/DELETE | `/menu` | admin | Gestão do cardápio |
 | GET/POST/PUT/DELETE | `/mesas` | staff/admin | Gestão de mesas |

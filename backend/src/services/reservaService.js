@@ -5,6 +5,7 @@ import { horarioRepository } from '../repositories/horarioRepository.js';
 import { reservaRepository } from '../repositories/reservaRepository.js';
 import { mesaRepository } from '../repositories/mesaRepository.js';
 import { clienteRepository } from '../repositories/clienteRepository.js';
+import { solicitacaoCancelamentoRepository } from '../repositories/solicitacaoCancelamentoRepository.js';
 import { auditoriaService } from './auditoriaService.js';
 import { gerarCodigoReserva } from '../utils/codigo.js';
 import { normalizarTelefone, validarTelefone } from '../utils/telefone.js';
@@ -54,7 +55,13 @@ function formatarReserva(reserva) {
   };
 }
 
-function verificarPrazo(reserva, horasCancelamento) {
+export /** A consulta pública nunca devolve o CPF cadastrado. */
+function formatarReservaPublica(reserva) {
+  const { cpf: _cpf, ...dados } = reserva;
+  return formatarReserva(dados);
+}
+
+export function verificarPrazo(reserva, horasCancelamento) {
   if (!STATUS_ATIVOS.includes(reserva.status)) return false;
   const inicio = combinarDataHora(
     String(reserva.data_reserva).slice(0, 10),
@@ -64,7 +71,7 @@ function verificarPrazo(reserva, horasCancelamento) {
   return Date.now() < limite.getTime();
 }
 
-function verificarPropriedade(reserva, termo) {
+export function verificarPropriedade(reserva, termo) {
   const termoLimpo = String(termo || '').trim();
   const codigoConfere = termoLimpo.toUpperCase() === reserva.codigo_reserva;
   const telefoneConfere =
@@ -314,38 +321,30 @@ export const reservaService = {
       throw AppError.badRequest('Informe o código da reserva ou um telefone válido.', 'TERMO_INVALIDO');
     }
 
-    return reservas.map((reserva) => ({
-      ...formatarReserva(reserva),
-      pode_alterar: verificarPrazo(reserva, configuracao.cancelamento_horas),
-      pode_cancelar: verificarPrazo(reserva, configuracao.cancelamento_horas),
-    }));
-  },
-
-  async cancelarPublico(id, termo) {
-    const reserva = await reservaRepository.buscarPorId(id);
-    if (!reserva) throw AppError.notFound('Reserva não encontrada.', 'RESERVA_NAO_ENCONTRADA');
-    verificarPropriedade(reserva, termo);
-
-    const { configuracao } = await configServiceBuscarRegras();
-    if (!verificarPrazo(reserva, configuracao.cancelamento_horas)) {
-      throw AppError.conflict(
-        `O prazo para cancelamento é de até ${configuracao.cancelamento_horas} hora(s) antes do horário reservado.`,
-        'PRAZO_EXPIRADO',
-      );
+    const solicitacoes = await solicitacaoCancelamentoRepository.listarStatusPorReservas(
+      reservas.map((reserva) => Number(reserva.id)),
+    );
+    const statusPorReserva = new Map();
+    for (const solicitacao of solicitacoes) {
+      const reservaId = Number(solicitacao.reserva_id);
+      if (!statusPorReserva.has(reservaId)) {
+        statusPorReserva.set(reservaId, solicitacao.status);
+      }
     }
 
-    await withTransaction(async (connection) => {
-      await reservaRepository.atualizarStatus(id, 'cancelado', connection);
-      await auditoriaService.registrar({
-        usuarioId: null,
-        acao: 'Reserva cancelada pelo cliente',
-        referencia: reserva.codigo_reserva,
-        detalhes: 'Cancelamento realizado pela área pública.',
-        connection,
-      });
+    return reservas.map((reserva) => {
+      const statusSolicitacao = statusPorReserva.get(Number(reserva.id)) || null;
+      const dentroDoPrazo = verificarPrazo(reserva, configuracao.cancelamento_horas);
+      return {
+        ...formatarReservaPublica(reserva),
+        pode_alterar: dentroDoPrazo,
+        // Cancelamento direto não existe mais na área pública.
+        pode_cancelar: false,
+        pode_solicitar_cancelamento: dentroDoPrazo && statusSolicitacao !== 'pendente',
+        solicitacao_status: statusSolicitacao,
+        possui_solicitacao_pendente: statusSolicitacao === 'pendente',
+      };
     });
-
-    return formatarReserva({ ...reserva, status: 'cancelado' });
   },
 
   async alterarPublico(id, dados) {
@@ -505,6 +504,13 @@ export const reservaService = {
     if (!reserva) throw AppError.notFound('Reserva não encontrada.', 'RESERVA_NAO_ENCONTRADA');
 
     await withTransaction(async (connection) => {
+      const totalSolicitacoes = await solicitacaoCancelamentoRepository.contarPorReserva(id, connection);
+      if (totalSolicitacoes > 0) {
+        throw AppError.conflict(
+          'Não é possível excluir uma reserva que possui solicitações de cancelamento. O histórico deve ser preservado.',
+          'RESERVA_COM_SOLICITACAO',
+        );
+      }
       await reservaRepository.excluir(id, connection);
       await auditoriaService.registrar({
         usuarioId,

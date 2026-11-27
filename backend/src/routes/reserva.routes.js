@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { reservaController } from '../controllers/reservaController.js';
+import { solicitacaoCancelamentoController } from '../controllers/solicitacaoCancelamentoController.js';
 import { authenticate } from '../middlewares/authMiddleware.js';
 import { adminOnly, staffOnly } from '../middlewares/roleMiddleware.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -10,7 +11,9 @@ const router = Router();
 router.get('/disponibilidade', asyncHandler(reservaController.disponibilidade));
 router.get('/consulta', asyncHandler(reservaController.consultar));
 router.post('/', asyncHandler(reservaController.criar));
-router.patch('/:id/cancelar-publico', asyncHandler(reservaController.cancelarPublico));
+// Cancelamento público direto foi removido: agora existe apenas solicitação com CPF.
+router.patch('/:id/cancelar-publico', asyncHandler(reservaController.cancelarPublicoBloqueado));
+router.post('/:id/solicitar-cancelamento', asyncHandler(solicitacaoCancelamentoController.criar));
 router.patch('/:id/alterar-publico', asyncHandler(reservaController.alterarPublico));
 
 // ---------------- Rotas internas (RBAC) ----------------
