@@ -5,6 +5,10 @@ import { created, ok } from '../utils/response.js';
 
 export const reservaController = {
   // ----- Público -----
+  async capacidade(req, res) {
+    return ok(res, await reservaService.obterCapacidadeAtendimento());
+  },
+
   async disponibilidade(req, res) {
     exigirCampos(req.query, ['data', 'pessoas']);
     const dados = await reservaService.verDisponibilidade(req.query.data, req.query.pessoas);

@@ -36,7 +36,16 @@ const VERIFICACAO_MAX_TENTATIVAS = 5;
 const VERIFICACAO_JANELA_MS = 15 * 60 * 1000;
 const tentativasVerificacao = new Map();
 
-function validarEntradaDataPessoas(data, quantidadePessoas) {
+async function obterCapacidadeAtendimento() {
+  const { maxCapacidade, totalMesas } = await mesaRepository.obterCapacidadeMaximaReserva();
+  return {
+    max_pessoas: maxCapacidade,
+    total_mesas: totalMesas,
+    pode_reservar: totalMesas > 0 && maxCapacidade > 0,
+  };
+}
+
+async function validarEntradaDataPessoas(data, quantidadePessoas) {
   if (!validarDataISO(data)) {
     throw AppError.badRequest('Data inválida. Use o formato AAAA-MM-DD.', 'DATA_INVALIDA');
   }
@@ -46,6 +55,22 @@ function validarEntradaDataPessoas(data, quantidadePessoas) {
   const pessoas = Number(quantidadePessoas);
   if (!Number.isInteger(pessoas) || pessoas < 1) {
     throw AppError.badRequest('Informe uma quantidade válida de pessoas.', 'QUANTIDADE_INVALIDA');
+  }
+
+  const capacidade = await obterCapacidadeAtendimento();
+  if (!capacidade.pode_reservar) {
+    throw AppError.conflict(
+      'No momento não há mesas cadastradas para receber reservas.',
+      'SEM_MESAS_CADASTRADAS',
+      capacidade,
+    );
+  }
+  if (pessoas > capacidade.max_pessoas) {
+    throw AppError.badRequest(
+      `No momento, conseguimos atender grupos de até ${capacidade.max_pessoas} pessoa(s).`,
+      'CAPACIDADE_EXCEDIDA',
+      capacidade,
+    );
   }
   return pessoas;
 }
@@ -143,7 +168,7 @@ function sugerirAlternativas(horarios, horaReferencia) {
  * Suporta combinação de até 2 mesas para grupos grandes, sem conflitos.
  */
 async function calcularDisponibilidade(data, quantidadePessoas, excluirReservaId = null) {
-  const pessoas = validarEntradaDataPessoas(data, quantidadePessoas);
+  const pessoas = await validarEntradaDataPessoas(data, quantidadePessoas);
   const [configuracao, horario] = await Promise.all([
     configuracaoRepository.buscar(),
     horarioRepository.buscarPorDia(diaDaSemana(data)),
@@ -166,9 +191,10 @@ async function calcularDisponibilidade(data, quantidadePessoas, excluirReservaId
     duracao,
     Number(configuracao.intervalo_minutos),
   );
-  const [reservas, mesas] = await Promise.all([
+  const [reservas, mesas, capacidadeAtendimento] = await Promise.all([
     reservaRepository.buscarAtivasPorData(data),
-    mesaRepository.listar(),
+    mesaRepository.listarParaReserva(),
+    obterCapacidadeAtendimento(),
   ]);
 
   const agora = new Date();
@@ -225,6 +251,8 @@ async function calcularDisponibilidade(data, quantidadePessoas, excluirReservaId
   return {
     data,
     pessoas,
+    max_pessoas: capacidadeAtendimento.max_pessoas,
+    total_mesas: capacidadeAtendimento.total_mesas,
     abertura: String(horario.hora_abertura).slice(0, 5),
     fechamento: String(horario.hora_fechamento).slice(0, 5),
     regras: {
@@ -239,6 +267,11 @@ async function calcularDisponibilidade(data, quantidadePessoas, excluirReservaId
 
 export const reservaService = {
   calcularDisponibilidade,
+
+  /** Limites públicos para o seletor de quantidade de pessoas. */
+  async obterCapacidadeAtendimento() {
+    return obterCapacidadeAtendimento();
+  },
 
   /** Consulta pública de disponibilidade para alimentar o wizard de reserva. */
   async verDisponibilidade(data, pessoas) {

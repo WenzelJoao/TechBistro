@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Clock3, ShieldCheck } from 'lucide-react';
 import Modal from '../ui/Modal.jsx';
 import Button from '../ui/Button.jsx';
@@ -28,13 +28,49 @@ export default function AlterarReservaModal({ reserva, onClose, onSucesso }) {
   const [pessoas, setPessoas] = useState(reserva.qtd_pessoas);
   const [hora, setHora] = useState(reserva.hora_inicio);
   const [enviando, setEnviando] = useState(false);
+  const [maxPessoas, setMaxPessoas] = useState(null);
+  const [carregandoCapacidade, setCarregandoCapacidade] = useState(false);
+
+  useEffect(() => {
+    if (etapa !== 'form') return;
+    let ativo = true;
+    setCarregandoCapacidade(true);
+    reservaService
+      .capacidade()
+      .then((resposta) => {
+        if (!ativo) return;
+        const max = Number(resposta?.max_pessoas || 0);
+        setMaxPessoas(max > 0 ? max : null);
+        if (max > 0) {
+          setPessoas((atual) => {
+            const base = Number(atual) >= 1 ? Number(atual) : Number(reserva.qtd_pessoas) || 1;
+            return Math.min(base, max);
+          });
+        }
+      })
+      .catch(() => {
+        if (ativo) setMaxPessoas(null);
+      })
+      .finally(() => {
+        if (ativo) setCarregandoCapacidade(false);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [etapa, reserva.qtd_pessoas]);
 
   const { dados, carregando, erro } = useAsync(
-    () => (etapa === 'form' ? reservaService.disponibilidade(data, pessoas) : Promise.resolve(null)),
+    () => (etapa === 'form' && pessoas ? reservaService.disponibilidade(data, pessoas) : Promise.resolve(null)),
     [data, pessoas, etapa],
   );
 
   const horarios = dados?.horarios || [];
+  const opcoesPessoas = useMemo(() => {
+    const max = Number(maxPessoas || 0);
+    const atual = Number(reserva.qtd_pessoas) || 1;
+    const limite = max > 0 ? Math.max(max, atual) : 10;
+    return Array.from({ length: limite }, (_, indice) => indice + 1);
+  }, [maxPessoas, reserva.qtd_pessoas]);
 
   async function confirmarIdentidade() {
     setErroVerificacao('');
@@ -179,13 +215,17 @@ export default function AlterarReservaModal({ reserva, onClose, onSucesso }) {
                   setHora('');
                 }}
                 className="input-tech"
+                disabled={carregandoCapacidade}
               >
-                {Array.from({ length: 10 }, (_, indice) => indice + 1).map((quantidade) => (
+                {opcoesPessoas.map((quantidade) => (
                   <option key={quantidade} value={quantidade}>
                     {quantidade} pessoa(s)
                   </option>
                 ))}
               </select>
+              {maxPessoas ? (
+                <p className="mt-2 text-[11px] text-graphite/50">Capacidade atual: até {maxPessoas} pessoa(s).</p>
+              ) : null}
             </label>
           </div>
 

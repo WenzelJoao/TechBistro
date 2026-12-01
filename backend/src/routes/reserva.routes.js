@@ -8,6 +8,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 const router = Router();
 
 // ---------------- Rotas públicas ----------------
+router.get('/capacidade', asyncHandler(reservaController.capacidade));
 router.get('/disponibilidade', asyncHandler(reservaController.disponibilidade));
 router.get('/consulta', asyncHandler(reservaController.consultar));
 router.post('/', asyncHandler(reservaController.criar));

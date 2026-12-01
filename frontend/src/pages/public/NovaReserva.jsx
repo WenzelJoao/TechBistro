@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -71,7 +71,11 @@ export default function NovaReserva() {
   const { toast } = useToast();
   const [etapa, setEtapa] = useState(1);
   const [data, setData] = useState(hojeISO());
-  const [pessoas, setPessoas] = useState(2);
+  const [pessoas, setPessoas] = useState(0);
+  const [maxPessoas, setMaxPessoas] = useState(null);
+  const [capacidadeInfo, setCapacidadeInfo] = useState(null);
+  const [carregandoCapacidade, setCarregandoCapacidade] = useState(true);
+  const [erroCapacidade, setErroCapacidade] = useState('');
   const [disponibilidade, setDisponibilidade] = useState(null);
   const [carregandoSlots, setCarregandoSlots] = useState(false);
   const [erroSlots, setErroSlots] = useState('');
@@ -83,6 +87,55 @@ export default function NovaReserva() {
   const [reserva, setReserva] = useState(null);
 
   useEffect(() => {
+    let ativo = true;
+    setCarregandoCapacidade(true);
+    setErroCapacidade('');
+
+    reservaService
+      .capacidade()
+      .then((resposta) => {
+        if (!ativo) return;
+        const max = Number(resposta?.max_pessoas || 0);
+        const info = {
+          max_pessoas: max,
+          total_mesas: Number(resposta?.total_mesas || 0),
+          pode_reservar: Boolean(resposta?.pode_reservar) && max > 0,
+        };
+        setCapacidadeInfo(info);
+        setMaxPessoas(max);
+        setPessoas((atual) => {
+          if (!info.pode_reservar) return 0;
+          const base = atual >= 1 ? atual : 2;
+          return Math.min(base, max);
+        });
+      })
+      .catch((erro) => {
+        if (!ativo) return;
+        setCapacidadeInfo(null);
+        setMaxPessoas(null);
+        setPessoas(0);
+        setErroCapacidade(erro.message || 'Não foi possível carregar a capacidade de atendimento.');
+      })
+      .finally(() => {
+        if (ativo) setCarregandoCapacidade(false);
+      });
+
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (carregandoCapacidade) return;
+    if (!capacidadeInfo?.pode_reservar || !pessoas) {
+      setDisponibilidade(null);
+      setCarregandoSlots(false);
+      setErroSlots('');
+      setHora('');
+      setSugestoes([]);
+      return;
+    }
+
     let ativo = true;
     setCarregandoSlots(true);
     setErroSlots('');
@@ -107,10 +160,15 @@ export default function NovaReserva() {
     return () => {
       ativo = false;
     };
-  }, [data, pessoas]);
+  }, [data, pessoas, carregandoCapacidade, capacidadeInfo?.pode_reservar]);
 
   const horarios = disponibilidade?.horarios || [];
   const disponiveis = horarios.filter((item) => item.disponivel);
+  const opcoesPessoas = useMemo(() => {
+    const max = Number(maxPessoas || 0);
+    if (max < 1) return [];
+    return Array.from({ length: max }, (_, indice) => indice + 1);
+  }, [maxPessoas]);
 
   function atualizarCampo(campo, valor) {
     setForm((atual) => ({ ...atual, [campo]: valor }));
@@ -198,16 +256,28 @@ export default function NovaReserva() {
               <label className="block">
                 <span className="label-tech">Quantidade de pessoas</span>
                 <select
-                  value={pessoas}
+                  value={pessoas || ''}
                   onChange={(evento) => setPessoas(Number(evento.target.value))}
                   className="input-tech"
+                  disabled={carregandoCapacidade || !capacidadeInfo?.pode_reservar}
                 >
-                  {Array.from({ length: 12 }, (_, indice) => indice + 1).map((quantidade) => (
-                    <option key={quantidade} value={quantidade}>
-                      {quantidade} {quantidade === 1 ? 'pessoa' : 'pessoas'}
-                    </option>
-                  ))}
+                  {carregandoCapacidade ? (
+                    <option value="">Carregando capacidades...</option>
+                  ) : opcoesPessoas.length > 0 ? (
+                    opcoesPessoas.map((quantidade) => (
+                      <option key={quantidade} value={quantidade}>
+                        {quantidade} {quantidade === 1 ? 'pessoa' : 'pessoas'}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="">Nenhuma capacidade disponível</option>
+                  )}
                 </select>
+                {!carregandoCapacidade && capacidadeInfo?.pode_reservar && (
+                  <p className="mt-2 text-xs text-ivory/45">
+                    Atendemos grupos de 1 até {capacidadeInfo.max_pessoas} pessoa(s), conforme as mesas cadastradas.
+                  </p>
+                )}
               </label>
             </div>
 
@@ -223,7 +293,22 @@ export default function NovaReserva() {
                 )}
               </div>
 
-              {carregandoSlots ? (
+              {carregandoCapacidade ? (
+                <div className="flex items-center justify-center gap-3 py-14 text-graphite/50">
+                  <Spinner className="text-gold" /> Verificando capacidade de atendimento...
+                </div>
+              ) : erroCapacidade ? (
+                <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-5">
+                  <div className="flex gap-3">
+                    <AlertTriangle className="shrink-0 text-red-500" size={20} />
+                    <p className="font-semibold text-graphite">{erroCapacidade}</p>
+                  </div>
+                </div>
+              ) : !capacidadeInfo?.pode_reservar ? (
+                <div className="rounded-xl border border-gold/30 bg-gold/5 p-5 text-sm text-graphite/70">
+                  No momento não há mesas cadastradas para receber reservas. Tente novamente mais tarde.
+                </div>
+              ) : carregandoSlots ? (
                 <div className="flex items-center justify-center gap-3 py-14 text-graphite/50">
                   <Spinner className="text-gold" /> Consultando a disponibilidade...
                 </div>
@@ -323,11 +408,21 @@ export default function NovaReserva() {
 
             <div className="mt-8 flex items-center justify-between border-t border-graphite/10 pt-6">
               <p className="text-xs text-graphite/50">
-                {hora ? `Selecionado: ${hora} para ${pessoas} pessoa(s)` : 'Selecione um horário para continuar'}
+                {carregandoCapacidade ? (
+                  'Verificando capacidade de atendimento...'
+                ) : erroCapacidade ? (
+                  <span className="text-red-500">{erroCapacidade}</span>
+                ) : !capacidadeInfo?.pode_reservar ? (
+                  <span className="text-red-500">No momento não há mesas cadastradas para receber reservas.</span>
+                ) : hora ? (
+                  `Selecionado: ${hora} para ${pessoas} pessoa(s)`
+                ) : (
+                  'Selecione um horário para continuar'
+                )}
               </p>
               <Button
                 icon={ArrowRight}
-                disabled={!hora}
+                disabled={!hora || carregandoCapacidade || !capacidadeInfo?.pode_reservar || Boolean(erroCapacidade)}
                 onClick={() => setEtapa(2)}
               >
                 Continuar

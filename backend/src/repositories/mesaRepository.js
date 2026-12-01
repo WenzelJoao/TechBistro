@@ -5,6 +5,23 @@ export const mesaRepository = {
     return query('SELECT * FROM mesas ORDER BY numero_mesa');
   },
 
+  /** Mesas consideradas no cadastro para atendimento de reservas. */
+  async listarParaReserva() {
+    return query(
+      "SELECT id, numero_mesa, capacidade, status FROM mesas WHERE status IN ('disponivel', 'ocupada', 'reservada') ORDER BY numero_mesa",
+    );
+  },
+
+  async obterCapacidadeMaximaReserva() {
+    const linhas = await query(
+      "SELECT COALESCE(MAX(capacidade), 0) AS max_capacidade, COUNT(*) AS total_mesas FROM mesas WHERE status IN ('disponivel', 'ocupada', 'reservada')",
+    );
+    return {
+      maxCapacidade: Number(linhas[0]?.max_capacidade || 0),
+      totalMesas: Number(linhas[0]?.total_mesas || 0),
+    };
+  },
+
   async buscarPorId(id, connection = null) {
     const db = connection || getPool();
     const [rows] = await db.execute('SELECT * FROM mesas WHERE id = ? LIMIT 1', [id]);
