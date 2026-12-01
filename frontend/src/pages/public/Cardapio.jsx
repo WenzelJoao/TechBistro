@@ -24,8 +24,8 @@ function ProductCard({ produto }) {
             className="h-full w-full object-cover opacity-85 transition duration-500 group-hover:scale-105 group-hover:opacity-100"
           />
         ) : null}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-graphite/70 via-transparent to-transparent" />
-        <span className="absolute bottom-3 left-4 rounded-full border border-gold/30 bg-graphite/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-gold backdrop-blur">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+        <span className="absolute bottom-3 left-4 rounded-full border border-gold/30 bg-black/55 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-gold backdrop-blur">
           {categoriaLabel(produto.categoria)}
         </span>
       </div>

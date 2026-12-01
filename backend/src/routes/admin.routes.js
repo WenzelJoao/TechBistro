@@ -6,6 +6,9 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = Router();
 
+// Público: horários de funcionamento para exibição na Home.
+router.get('/horarios', asyncHandler(adminController.horariosPublicos));
+
 router.use(authenticate, adminOnly);
 
 router.get('/dashboard', asyncHandler(adminController.resumo));

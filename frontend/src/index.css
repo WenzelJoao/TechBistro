@@ -13,6 +13,10 @@
     @apply overflow-x-hidden bg-graphite font-sans text-ivory antialiased;
   }
 
+  html.theme-light body {
+    @apply bg-ivory-bright text-graphite;
+  }
+
   ::selection {
     @apply bg-gold text-graphite;
   }
@@ -26,6 +30,10 @@
     @apply bg-graphite-deep;
   }
 
+  html.theme-light ::-webkit-scrollbar-track {
+    background: #e7dfd1;
+  }
+
   ::-webkit-scrollbar-thumb {
     @apply rounded-full bg-gold/40;
   }
@@ -37,6 +45,10 @@
   input[type='date']::-webkit-calendar-picker-indicator {
     filter: invert(0.8);
     cursor: pointer;
+  }
+
+  html.theme-light input[type='date']::-webkit-calendar-picker-indicator {
+    filter: invert(0.2);
   }
 }
 
@@ -100,3 +112,82 @@
 .animate-fade-up {
   animation: fade-up 0.5s ease-out both;
 }
+
+/* Light mode: preserva identidade TechBistro (marfim/grafite/dourado) com contraste invertido. */
+html.theme-light .bg-graphite { background-color: #FBF8F2 !important; }
+html.theme-light .bg-graphite-deep { background-color: #F2EDE3 !important; }
+html.theme-light .bg-graphite-dark { background-color: #EFE8DA !important; }
+html.theme-light .bg-graphite-light { background-color: #F2EDE3 !important; }
+html.theme-light .bg-graphite-lighter { background-color: #E7DFD1 !important; }
+html.theme-light .bg-graphite-light\/80 { background-color: rgba(242, 237, 227, 0.92) !important; }
+html.theme-light .bg-graphite-light\/70 { background-color: rgba(242, 237, 227, 0.88) !important; }
+html.theme-light .bg-graphite-light\/60 { background-color: rgba(242, 237, 227, 0.82) !important; }
+html.theme-light .bg-graphite\/90 { background-color: rgba(251, 248, 242, 0.94) !important; }
+html.theme-light .bg-graphite\/80 { background-color: rgba(251, 248, 242, 0.88) !important; }
+html.theme-light .bg-graphite\/70 { background-color: rgba(251, 248, 242, 0.8) !important; }
+
+html.theme-light .text-ivory { color: #292B2F !important; }
+html.theme-light .text-ivory\/90 { color: rgba(41, 43, 47, 0.92) !important; }
+html.theme-light .text-ivory\/85, html.theme-light .text-ivory\/80 { color: rgba(41, 43, 47, 0.86) !important; }
+html.theme-light .text-ivory\/75, html.theme-light .text-ivory\/70 { color: rgba(41, 43, 47, 0.74) !important; }
+html.theme-light .text-ivory\/65, html.theme-light .text-ivory\/60 { color: rgba(41, 43, 47, 0.66) !important; }
+html.theme-light .text-ivory\/55, html.theme-light .text-ivory\/50 { color: rgba(41, 43, 47, 0.58) !important; }
+html.theme-light .text-ivory\/45, html.theme-light .text-ivory\/40 { color: rgba(41, 43, 47, 0.52) !important; }
+html.theme-light .text-ivory\/35, html.theme-light .text-ivory\/30 { color: rgba(41, 43, 47, 0.45) !important; }
+html.theme-light .text-ivory\/20 { color: rgba(41, 43, 47, 0.35) !important; }
+html.theme-light .hover\:text-ivory:hover { color: #292B2F !important; }
+html.theme-light .placeholder\:text-ivory\/30::placeholder { color: rgba(41, 43, 47, 0.4) !important; }
+html.theme-light .text-gold-light { color: #937643 !important; }
+html.theme-light .hover\:text-gold-light:hover { color: #937643 !important; }
+html.theme-light .text-emerald-200, html.theme-light .text-emerald-300 { color: #047857 !important; }
+html.theme-light .text-red-200, html.theme-light .text-red-300 { color: #b91c1c !important; }
+html.theme-light .text-orange-300 { color: #c2410c !important; }
+
+html.theme-light .border-ivory\/20 { border-color: rgba(41, 43, 47, 0.2) !important; }
+html.theme-light .border-ivory\/15 { border-color: rgba(41, 43, 47, 0.15) !important; }
+html.theme-light .border-gold\/10 { border-color: rgba(184, 149, 88, 0.25) !important; }
+html.theme-light .border-gold\/15 { border-color: rgba(184, 149, 88, 0.3) !important; }
+
+html.theme-light .bg-white\/\[0\.02\],
+html.theme-light .bg-white\/\[0\.03\],
+html.theme-light .bg-white\/5 { background-color: rgba(41, 43, 47, 0.04) !important; }
+html.theme-light .bg-white\/10 { background-color: rgba(41, 43, 47, 0.08) !important; }
+html.theme-light .bg-white\/70 { background-color: rgba(255, 253, 249, 0.92) !important; }
+html.theme-light .hover\:bg-white\/5:hover,
+html.theme-light .hover\:bg-white\/\[0\.02\]:hover { background-color: rgba(41, 43, 47, 0.06) !important; }
+html.theme-light .border-white\/5 { border-color: rgba(41, 43, 47, 0.08) !important; }
+html.theme-light .border-white\/10,
+html.theme-light .border-white\/20 { border-color: rgba(41, 43, 47, 0.14) !important; }
+
+html.theme-light .bg-ivory\/60 { background-color: rgba(41, 43, 47, 0.45) !important; }
+
+html.theme-light .card-dark { background-color: rgba(242, 237, 227, 0.92) !important; color: #292B2F; }
+html.theme-light .input-tech { background-color: #fffdf9; }
+
+html.theme-light .text-gradient {
+  background-image: linear-gradient(to right, #292B2F, #292B2F, #937643) !important;
+}
+
+/* Hero/imagem: mantém overlay escuro e texto claro para legibilidade. */
+html.theme-light .theme-hero .text-ivory { color: #F2EDE3 !important; }
+html.theme-light .theme-hero .text-ivory\/90 { color: rgba(242, 237, 227, 0.92) !important; }
+html.theme-light .theme-hero .text-ivory\/85, html.theme-light .theme-hero .text-ivory\/80 { color: rgba(242, 237, 227, 0.86) !important; }
+html.theme-light .theme-hero .text-ivory\/75, html.theme-light .theme-hero .text-ivory\/70 { color: rgba(242, 237, 227, 0.74) !important; }
+html.theme-light .theme-hero .text-ivory\/65, html.theme-light .theme-hero .text-ivory\/60 { color: rgba(242, 237, 227, 0.66) !important; }
+html.theme-light .theme-hero .text-ivory\/55, html.theme-light .theme-hero .text-ivory\/50 { color: rgba(242, 237, 227, 0.58) !important; }
+html.theme-light .theme-hero .text-ivory\/45, html.theme-light .theme-hero .text-ivory\/40 { color: rgba(242, 237, 227, 0.52) !important; }
+html.theme-light .theme-hero .text-ivory\/35, html.theme-light .theme-hero .text-ivory\/30 { color: rgba(242, 237, 227, 0.45) !important; }
+html.theme-light .theme-hero .hover\:text-ivory:hover { color: #F2EDE3 !important; }
+html.theme-light .theme-hero .from-graphite { --tw-gradient-from: #17191C var(--tw-gradient-from-position) !important; --tw-gradient-to: rgb(23 25 28 / 0) var(--tw-gradient-to-position) !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important; }
+html.theme-light .theme-hero .via-graphite\/90 { --tw-gradient-to: rgb(41 43 47 / 0) var(--tw-gradient-to-position) !important; --tw-gradient-stops: var(--tw-gradient-from), rgb(41 43 47 / 0.9) var(--tw-gradient-via-position), var(--tw-gradient-to) !important; }
+html.theme-light .theme-hero .via-graphite\/70 { --tw-gradient-to: rgb(41 43 47 / 0) var(--tw-gradient-to-position) !important; --tw-gradient-stops: var(--tw-gradient-from), rgb(41 43 47 / 0.7) var(--tw-gradient-via-position), var(--tw-gradient-to) !important; }
+html.theme-light .theme-hero .to-graphite\/20 { --tw-gradient-to: rgb(41 43 47 / 0.2) var(--tw-gradient-to-position) !important; }
+html.theme-light .theme-hero .to-graphite { --tw-gradient-to: #292B2F var(--tw-gradient-to-position) !important; }
+html.theme-light .theme-hero .from-gold\/15 { --tw-gradient-from: rgb(184 149 88 / 0.15) var(--tw-gradient-from-position) !important; --tw-gradient-to: rgb(184 149 88 / 0) var(--tw-gradient-to-position) !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important; }
+html.theme-light .theme-hero .via-graphite-light { --tw-gradient-to: rgb(53 56 61 / 0) var(--tw-gradient-to-position) !important; --tw-gradient-stops: var(--tw-gradient-from), #35383D var(--tw-gradient-via-position), var(--tw-gradient-to) !important; }
+html.theme-light .theme-hero .bg-graphite\/80 { background-color: rgba(41, 43, 47, 0.8) !important; }
+html.theme-light .theme-hero .bg-graphite-deep { background-color: #17191C !important; }
+html.theme-light .theme-hero .text-gold-light { color: #D6B77F !important; }
+html.theme-light .theme-hero .text-emerald-200, html.theme-light .theme-hero .text-emerald-300 { color: #6ee7b7 !important; }
+html.theme-light .theme-hero .text-red-200, html.theme-light .theme-hero .text-red-300 { color: #fca5a5 !important; }
+html.theme-light .theme-hero .text-gradient { background-image: linear-gradient(to right, #F2EDE3, #F2EDE3, #D6B77F) !important; }

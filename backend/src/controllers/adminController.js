@@ -23,6 +23,18 @@ export const adminController = {
     return ok(res, await configService.buscarRegras());
   },
 
+  async horariosPublicos(_req, res) {
+    const { horarios } = await configService.buscarRegras();
+    const publicos = horarios
+      .filter((h) => h.ativo)
+      .map((h) => ({
+        dia_semana: Number(h.dia_semana),
+        hora_abertura: String(h.hora_abertura).slice(0, 5),
+        hora_fechamento: String(h.hora_fechamento).slice(0, 5),
+      }));
+    return ok(res, publicos);
+  },
+
   async atualizarRegras(req, res) {
     const regras = await configService.atualizarRegras(req.body, req.user.id);
     return ok(res, regras, 'Configurações atualizadas.');

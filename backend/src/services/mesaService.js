@@ -19,12 +19,23 @@ export const mesaService = {
   async criar(dados, usuarioId) {
     const numeroMesa = inteiroPositivo(dados.numero_mesa, 'numero_mesa');
     const capacidade = inteiroPositivo(dados.capacidade, 'capacidade');
+    if (capacidade > 200) {
+      throw AppError.badRequest('A capacidade informada é inválida.', 'CAPACIDADE_INVALIDA');
+    }
     const status = dados.status || 'disponivel';
     if (!STATUS_PERMITIDOS.includes(status)) {
       throw AppError.badRequest('Status de mesa inválido.', 'STATUS_INVALIDO');
     }
 
-    const id = await mesaRepository.criar({ numero_mesa: numeroMesa, capacidade, status });
+    let id;
+    try {
+      id = await mesaRepository.criar({ numero_mesa: numeroMesa, capacidade, status });
+    } catch (erro) {
+      if (erro.code === 'ER_DUP_ENTRY') {
+        throw AppError.conflict(`Já existe uma mesa com o número ${numeroMesa}.`, 'MESA_DUPLICADA');
+      }
+      throw erro;
+    }
     await auditoriaService.registrar({
       usuarioId,
       acao: 'Mesa cadastrada',
@@ -39,9 +50,13 @@ export const mesaService = {
     if (dados.status && !STATUS_PERMITIDOS.includes(dados.status)) {
       throw AppError.badRequest('Status de mesa inválido.', 'STATUS_INVALIDO');
     }
+    const capacidade = dados.capacidade ? inteiroPositivo(dados.capacidade, 'capacidade') : undefined;
+    if (capacidade !== undefined && capacidade > 200) {
+      throw AppError.badRequest('A capacidade informada é inválida.', 'CAPACIDADE_INVALIDA');
+    }
     const alterado = await mesaRepository.atualizar(id, {
       numero_mesa: dados.numero_mesa ? inteiroPositivo(dados.numero_mesa, 'numero_mesa') : undefined,
-      capacidade: dados.capacidade ? inteiroPositivo(dados.capacidade, 'capacidade') : undefined,
+      capacidade,
       status: dados.status,
     });
     if (!alterado) throw AppError.notFound('Mesa não encontrada.', 'MESA_NAO_ENCONTRADA');

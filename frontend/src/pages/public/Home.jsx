@@ -14,7 +14,8 @@ import Button from '../../components/ui/Button.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { menuService } from '../../services/menuService.js';
 import { useAsync } from '../../hooks/useAsync.js';
-import { CONTATO, formatarMoeda } from '../../utils/formatters.js';
+import { adminService } from '../../services/adminService.js';
+import { CONTATO, DIAS_SEMANA, formatarMoeda } from '../../utils/formatters.js';
 
 const DESTAQUES_FALLBACK = [
   {
@@ -46,6 +47,33 @@ const DESTAQUES_FALLBACK = [
   },
 ];
 
+function formatarHorariosHome(horarios) {
+  if (!horarios?.length) return ['Consulte nossos horários na reserva.'];
+  const ordenados = [...horarios].sort((a, b) => a.dia_semana - b.dia_semana);
+  const linhas = [];
+  let inicio = ordenados[0];
+  let anterior = ordenados[0];
+  const mesmoHorario = (a, b) =>
+    a.hora_abertura === b.hora_abertura && a.hora_fechamento === b.hora_fechamento;
+  const rotuloDia = (d) => DIAS_SEMANA[d].replace('-feira', '').slice(0, 3);
+  const flush = () => {
+    const dias = inicio.dia_semana === anterior.dia_semana ? rotuloDia(inicio.dia_semana) : `${rotuloDia(inicio.dia_semana)}–${rotuloDia(anterior.dia_semana)}`;
+    linhas.push(`${dias} · ${inicio.hora_abertura} às ${inicio.hora_fechamento}`);
+  };
+  for (let i = 1; i < ordenados.length; i += 1) {
+    const atual = ordenados[i];
+    if (atual.dia_semana === anterior.dia_semana + 1 && mesmoHorario(atual, inicio)) {
+      anterior = atual;
+    } else {
+      flush();
+      inicio = atual;
+      anterior = atual;
+    }
+  }
+  flush();
+  return linhas;
+}
+
 export default function Home() {
   const { dados, carregando } = useAsync(async () => {
     const itens = await menuService.listarPublico();
@@ -55,13 +83,15 @@ export default function Home() {
       .filter(Boolean)
       .slice(0, 3);
   });
+  const { dados: horarios } = useAsync(() => adminService.horariosPublicos(), []);
 
   const destaques = dados?.length ? dados : DESTAQUES_FALLBACK;
+  const linhasHorario = formatarHorariosHome(horarios);
 
   return (
     <>
       {/* HERO */}
-      <section className="relative isolate flex min-h-[640px] items-center overflow-hidden bg-graphite-deep lg:min-h-[760px]">
+      <section className="theme-hero relative isolate flex min-h-[640px] items-center overflow-hidden bg-graphite-deep lg:min-h-[760px]">
         <div
           className="absolute inset-0 bg-cover bg-center opacity-45"
           style={{
@@ -227,8 +257,9 @@ export default function Home() {
             <div className="absolute -bottom-6 -right-3 w-52 rounded-xl border border-gold/30 bg-graphite p-5 shadow-elegante sm:-right-6">
               <Clock3 className="mb-2 text-gold" size={20} />
               <p className="text-[10px] uppercase tracking-luxo text-ivory/40">Funcionamento</p>
-              <p className="mt-2 text-sm text-ivory">Ter–Sáb · 18h às 23h</p>
-              <p className="text-sm text-ivory">Dom · 11h30 às 15h</p>
+              {linhasHorario.map((linha) => (
+                <p key={linha} className="mt-1 text-sm text-ivory first:mt-2">{linha}</p>
+              ))}
             </div>
           </div>
           <div>
@@ -257,7 +288,7 @@ export default function Home() {
 
       {/* CTA FINAL */}
       <section className="container-tech py-24">
-        <div className="relative overflow-hidden rounded-3xl border border-gold/25 bg-gradient-to-br from-gold/15 via-graphite-light to-graphite px-8 py-14 text-center sm:px-16">
+        <div className="theme-hero relative overflow-hidden rounded-3xl border border-gold/25 bg-gradient-to-br from-gold/15 via-graphite-light to-graphite px-8 py-14 text-center sm:px-16">
           <p className="eyebrow mb-4">Sua mesa espera por você</p>
           <h2 className="heading-serif mx-auto max-w-2xl text-3xl text-ivory sm:text-5xl">
             A melhor noite começa com uma <span className="italic text-gold">reserva.</span>

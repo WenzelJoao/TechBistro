@@ -175,15 +175,15 @@ export default function Agendamentos() {
                     </span>
                     <p className="mt-1 text-[11px] text-ivory/35">Até {reserva.mesa_capacidade} pessoas</p>
                   </td>
-                  <td className="px-5 py-4">
-                    <p className="text-ivory/85">{reserva.nome_completo}</p>
+                  <td className="max-w-[220px] px-5 py-4">
+                    <p className="break-words text-ivory/85 [overflow-wrap:anywhere]" title={reserva.nome_completo}>{reserva.nome_completo}</p>
                     <p className="text-xs text-ivory/40">{formatarTelefone(reserva.telefone)}</p>
                     <p className="text-[10px] text-gold/70">{reserva.codigo_reserva}</p>
                   </td>
                   <td className="px-5 py-4 text-ivory/70">{reserva.qtd_pessoas}</td>
                   <td className="px-5 py-4"><StatusBadge status={reserva.status} /></td>
                   <td className="px-5 py-4">
-                    <div className="flex flex-wrap justify-end gap-2">
+                    <div className="flex min-w-[260px] flex-wrap justify-end gap-2">
                       {reserva.status !== 'confirmado' && reserva.status !== 'cancelado' && (
                         <Button
                           size="sm"

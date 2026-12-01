@@ -48,6 +48,15 @@ export const reservaRepository = {
     return rows[0] || null;
   },
 
+  async existeCodigo(codigo, connection = null) {
+    const db = connection || getPool();
+    const [rows] = await db.execute(
+      'SELECT 1 FROM reservas WHERE codigo_reserva = ? LIMIT 1',
+      [codigo],
+    );
+    return rows.length > 0;
+  },
+
   async buscarPorTelefone(telefone) {
     return query(
       `${SELECT_RESERVA} WHERE c.telefone = ? ORDER BY r.data_reserva DESC, r.hora_inicio DESC LIMIT 50`,

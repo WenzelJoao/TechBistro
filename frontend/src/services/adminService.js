@@ -5,6 +5,8 @@ export const adminService = {
 
   logs: (filtros = {}) => extrairDados(api.get('/admin/logs', { params: filtros })),
 
+  horariosPublicos: () => extrairDados(api.get('/admin/horarios')),
+
   regras: () => extrairDados(api.get('/admin/configuracoes')),
 
   atualizarRegras: (dados) => extrairDados(api.put('/admin/configuracoes', dados)),

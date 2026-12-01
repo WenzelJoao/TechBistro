@@ -19,10 +19,16 @@ import { reservaService } from '../../services/reservaService.js';
 import { useToast } from '../../contexts/ToastContext.jsx';
 import {
   apenasDigitos,
+  formatarCpfEntrada,
   formatarDataLonga,
+  formatarTelefoneEntrada,
   gerarLinkWhatsApp,
   hojeISO,
 } from '../../utils/formatters.js';
+
+function sanitizarNome(valor = '') {
+  return valor.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ' -]/g, '').slice(0, 100);
+}
 
 const PASSOS = ['Data e horário', 'Seus dados', 'Reserva feita'];
 
@@ -113,7 +119,12 @@ export default function NovaReserva() {
 
   function validarFormulario() {
     const novosErros = {};
-    if (form.nome_completo.trim().length < 3) novosErros.nome_completo = 'Informe o nome completo.';
+    const nome = form.nome_completo.trim().replace(/\s+/g, ' ');
+    const partesNome = nome.split(' ').filter(Boolean);
+    if (nome.length < 3) novosErros.nome_completo = 'Informe nome e sobrenome.';
+    else if (nome.length > 100) novosErros.nome_completo = 'Nome deve ter no máximo 100 caracteres.';
+    else if (!/^[A-Za-zÀ-ÖØ-öø-ÿ' -]+$/.test(nome)) novosErros.nome_completo = 'Use apenas letras, espaços, hífen ou apóstrofo.';
+    else if (partesNome.length < 2) novosErros.nome_completo = 'Informe pelo menos nome e sobrenome.';
     const digitos = apenasDigitos(form.telefone);
     if (digitos.length < 10 || digitos.length > 11) novosErros.telefone = 'Informe um telefone com DDD.';
     if (form.cpf && apenasDigitos(form.cpf).length !== 11) novosErros.cpf = 'CPF deve ter 11 dígitos.';
@@ -191,7 +202,7 @@ export default function NovaReserva() {
                   onChange={(evento) => setPessoas(Number(evento.target.value))}
                   className="input-tech"
                 >
-                  {Array.from({ length: 10 }, (_, indice) => indice + 1).map((quantidade) => (
+                  {Array.from({ length: 12 }, (_, indice) => indice + 1).map((quantidade) => (
                     <option key={quantidade} value={quantidade}>
                       {quantidade} {quantidade === 1 ? 'pessoa' : 'pessoas'}
                     </option>
@@ -275,7 +286,9 @@ export default function NovaReserva() {
                           ? `Mesa ${item.mesa?.numero_mesa}`
                           : item.motivo === 'LIMITE_ATINGIDO'
                             ? 'Limite'
-                            : 'Indisponível'}
+                            : item.motivo === 'SEM_MESA'
+                              ? 'Sem mesa'
+                              : 'Indisponível'}
                       </span>
                     </button>
                   ))}
@@ -300,6 +313,11 @@ export default function NovaReserva() {
                     ))}
                   </div>
                 </div>
+              )}
+              {!carregandoSlots && !erroSlots && horarios.length > 0 && disponiveis.length === 0 && (
+                <p className="mt-5 rounded-xl border border-gold/20 bg-gold/5 px-4 py-4 text-sm text-ivory/70">
+                  Não há horários disponíveis para {pessoas} pessoa(s) nesta data. Para grupos maiores, tente outro horário/data ou fale conosco pelo WhatsApp.
+                </p>
               )}
             </div>
 
@@ -353,23 +371,35 @@ export default function NovaReserva() {
                   <Input
                     label="Nome completo"
                     placeholder="Ex.: Ana Clara Souza"
+                    maxLength={100}
                     value={form.nome_completo}
-                    onChange={(evento) => atualizarCampo('nome_completo', evento.target.value)}
+                    onChange={(evento) => atualizarCampo('nome_completo', sanitizarNome(evento.target.value))}
+                    onPaste={(evento) => {
+                      evento.preventDefault();
+                      const texto = evento.clipboardData.getData('text');
+                      atualizarCampo('nome_completo', sanitizarNome(texto));
+                    }}
                     error={erros.nome_completo}
                   />
                 </div>
                 <Input
                   label="WhatsApp com DDD"
                   placeholder="(11) 98800-1111"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  maxLength={15}
                   value={form.telefone}
-                  onChange={(evento) => atualizarCampo('telefone', evento.target.value)}
+                  onChange={(evento) => atualizarCampo('telefone', formatarTelefoneEntrada(evento.target.value))}
                   error={erros.telefone}
                 />
                 <Input
                   label="CPF (opcional)"
                   placeholder="000.000.000-00"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={14}
                   value={form.cpf}
-                  onChange={(evento) => atualizarCampo('cpf', evento.target.value)}
+                  onChange={(evento) => atualizarCampo('cpf', formatarCpfEntrada(evento.target.value))}
                   error={erros.cpf}
                 />
                 <div className="sm:col-span-2">

@@ -31,8 +31,18 @@ export const reservaController = {
     );
   },
 
+  async verificarIdentidadeAlteracao(req, res) {
+    exigirCampos(req.body, ['cpf', 'telefone']);
+    const resultado = await reservaService.verificarIdentidadeAlteracao(
+      req.params.id,
+      req.body,
+      req.ip,
+    );
+    return ok(res, resultado, 'Identidade confirmada. Você pode alterar a reserva.');
+  },
+
   async alterarPublico(req, res) {
-    exigirCampos(req.body, ['termo', 'data_reserva', 'hora_inicio', 'qtd_pessoas']);
+    exigirCampos(req.body, ['token_alteracao', 'data_reserva', 'hora_inicio', 'qtd_pessoas']);
     const reserva = await reservaService.alterarPublico(req.params.id, req.body);
     return ok(res, reserva, 'Reserva alterada com sucesso.');
   },

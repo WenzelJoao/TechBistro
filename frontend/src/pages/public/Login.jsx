@@ -44,7 +44,7 @@ export default function Login() {
 
   return (
     <div className="grid min-h-screen bg-graphite md:grid-cols-2">
-      <section className="relative hidden items-end overflow-hidden p-8 md:flex md:min-h-screen lg:p-12">
+      <section className="theme-hero relative hidden items-end overflow-hidden p-8 md:flex md:min-h-screen lg:p-12">
         <div
           className="absolute inset-0 bg-cover bg-center opacity-40"
           style={{

@@ -100,7 +100,7 @@ export default function ConsultaReserva() {
         <div className="card-ivory flex flex-col gap-3 p-4 sm:flex-row">
           <div className="flex-1">
             <Input
-              placeholder="Ex.: TB-20261120-A3F9 ou (11) 98800-1111"
+              placeholder="Ex.: TB-K8X4-P9Q7-M2W6 ou (11) 98800-1111"
               value={termo}
               onChange={(evento) => setTermo(evento.target.value)}
               aria-label="Código ou telefone"
@@ -225,6 +225,7 @@ export default function ConsultaReserva() {
               placeholder="000.000.000-00"
               inputMode="numeric"
               autoComplete="off"
+              maxLength={14}
               value={cpfSolicitacao}
               onChange={(evento) => setCpfSolicitacao(formatarCpfEntrada(evento.target.value))}
               error={erroCpf}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ArrowUpRight, CalendarDays, Menu, X } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Menu, Moon, Sun, X } from 'lucide-react';
+import { useTheme } from '../../contexts/ThemeContext.jsx';
 
 const LINKS = [
   { to: '/', label: 'Início', fim: true },
@@ -11,6 +12,7 @@ const LINKS = [
 
 export default function Navbar() {
   const [aberto, setAberto] = useState(false);
+  const { tema, alternarTema } = useTheme();
 
   const classeLink = ({ isActive }) =>
     `group relative py-2 text-sm font-medium transition-colors ${
@@ -44,6 +46,15 @@ export default function Navbar() {
         </nav>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={alternarTema}
+            className="rounded-lg border border-gold/25 p-2 text-gold transition hover:bg-gold/10"
+            aria-label={tema === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
+            title={tema === 'dark' ? 'Modo claro' : 'Modo escuro'}
+          >
+            {tema === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
           <Link
             to="/login"
             className="hidden items-center gap-1.5 text-xs font-semibold text-ivory/60 transition hover:text-gold sm:flex"

@@ -42,7 +42,7 @@ CREATE TABLE mesas (
   numero_mesa  INT UNSIGNED NOT NULL UNIQUE,
   capacidade   INT UNSIGNED NOT NULL,
   status       ENUM('disponivel', 'ocupada', 'reservada') NOT NULL DEFAULT 'disponivel',
-  CONSTRAINT chk_mesa_capacidade CHECK (capacidade BETWEEN 1 AND 20)
+  CONSTRAINT chk_mesa_capacidade CHECK (capacidade >= 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------

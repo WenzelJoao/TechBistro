@@ -16,6 +16,11 @@ function mapearErroBanco(error) {
     case 'ER_TRUNCATED_WRONG_VALUE':
     case 'ER_DATA_TOO_LONG':
       return AppError.badRequest('Dados enviados são inválidos ou muito longos.', 'DADOS_INVALIDOS');
+    case 'ER_CHECK_CONSTRAINT_VIOLATED':
+      if (error.message?.includes('chk_mesa_capacidade')) {
+        return AppError.badRequest('A capacidade da mesa deve ser um número positivo válido.', 'CAPACIDADE_INVALIDA');
+      }
+      return AppError.badRequest('Os dados não atendem às regras do sistema.', 'VALIDACAO_BANCO');
     default:
       return null;
   }
@@ -23,9 +28,13 @@ function mapearErroBanco(error) {
 
 /** Middleware global de erros — deve ser registrado por último no Express. */
 export function errorHandler(error, _req, res, _next) {
-  if (config.environment === 'development') {
-    console.error('[TechBistro] Erro:', error);
-  }
+  // Sempre registrar erro real no servidor para diagnóstico, sem expor detalhes ao cliente.
+  console.error('[TechBistro] Erro:', {
+    message: error?.message,
+    code: error?.code,
+    statusCode: error?.statusCode,
+    stack: error?.stack,
+  });
 
   if (error instanceof AppError) {
     return res.status(error.statusCode).json({

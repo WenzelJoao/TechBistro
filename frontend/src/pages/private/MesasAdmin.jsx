@@ -23,9 +23,14 @@ export default function MesasAdmin() {
   const [excluindo, setExcluindo] = useState(null);
   const [processando, setProcessando] = useState(false);
 
+  function proximoNumeroMesa() {
+    const max = (mesas || []).reduce((maior, mesa) => Math.max(maior, Number(mesa.numero_mesa) || 0), 0);
+    return String(max + 1);
+  }
+
   function abrirNovo() {
     setEditando({ id: null });
-    setForm({ numero_mesa: '', capacidade: '', status: 'disponivel' });
+    setForm({ numero_mesa: proximoNumeroMesa(), capacidade: '', status: 'disponivel' });
   }
 
   function abrirEdicao(mesa) {
@@ -120,7 +125,8 @@ export default function MesasAdmin() {
             <Input label="Número da mesa" type="number" min="1" value={form.numero_mesa} onChange={(e) => setForm({ ...form, numero_mesa: e.target.value })} />
           </div>
           <div className="rounded-xl bg-ivory p-4">
-            <Input label="Capacidade" type="number" min="1" max="20" value={form.capacidade} onChange={(e) => setForm({ ...form, capacidade: e.target.value })} />
+            <Input label="Capacidade" type="number" min="1" max="200" value={form.capacidade} onChange={(e) => setForm({ ...form, capacidade: e.target.value })} />
+            <p className="mt-1.5 px-1 text-[11px] text-graphite/50">Informe a capacidade real da mesa.</p>
           </div>
           <div className="rounded-xl bg-ivory p-4 sm:col-span-2">
             <Select label="Status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>

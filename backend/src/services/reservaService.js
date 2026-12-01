@@ -1,5 +1,6 @@
 import { withTransaction } from '../config/db.js';
 import { AppError } from '../utils/AppError.js';
+import { inteiroPositivo } from '../utils/validation.js';
 import { configuracaoRepository } from '../repositories/configuracaoRepository.js';
 import { horarioRepository } from '../repositories/horarioRepository.js';
 import { reservaRepository } from '../repositories/reservaRepository.js';
@@ -9,6 +10,8 @@ import { solicitacaoCancelamentoRepository } from '../repositories/solicitacaoCa
 import { auditoriaService } from './auditoriaService.js';
 import { gerarCodigoReserva } from '../utils/codigo.js';
 import { normalizarTelefone, validarTelefone } from '../utils/telefone.js';
+import { cpfTemFormatoValido, normalizarCpf } from '../utils/cpf.js';
+import { gerarTokenAlteracao, validarTokenAlteracao } from '../utils/alteracaoToken.js';
 import {
   gerarLinkWhatsApp,
   mensagemConfirmacaoReserva,
@@ -27,6 +30,11 @@ import {
 import { labelStatus } from '../utils/format.js';
 
 const STATUS_ATIVOS = ['em_analise', 'confirmado'];
+const MENSAGEM_VERIFICACAO_GENERICA =
+  'Não foi possível confirmar seus dados. Verifique as informações e tente novamente.';
+const VERIFICACAO_MAX_TENTATIVAS = 5;
+const VERIFICACAO_JANELA_MS = 15 * 60 * 1000;
+const tentativasVerificacao = new Map();
 
 function validarEntradaDataPessoas(data, quantidadePessoas) {
   if (!validarDataISO(data)) {
@@ -86,6 +94,31 @@ export function verificarPropriedade(reserva, termo) {
   }
 }
 
+function registrarTentativaVerificacao(chave) {
+  const agora = Date.now();
+  const atual = tentativasVerificacao.get(chave);
+  if (!atual || agora > atual.expiraEm) {
+    tentativasVerificacao.set(chave, { contagem: 1, expiraEm: agora + VERIFICACAO_JANELA_MS });
+    return 1;
+  }
+  atual.contagem += 1;
+  return atual.contagem;
+}
+
+function limparTentativasVerificacao(chave) {
+  tentativasVerificacao.delete(chave);
+}
+
+function verificarIdentidadeReserva(reserva, cpf, telefone) {
+  const cpfInformado = normalizarCpf(cpf);
+  const telefoneInformado = normalizarTelefone(telefone);
+  const cpfCadastrado = normalizarCpf(reserva.cpf);
+  const telefoneCadastrado = normalizarTelefone(reserva.telefone);
+  // Mesma mensagem para qualquer falha: não revela qual campo divergiu.
+  if (!cpfCadastrado || !telefoneCadastrado) return false;
+  return cpfInformado === cpfCadastrado && telefoneInformado === telefoneCadastrado;
+}
+
 function sugerirAlternativas(horarios, horaReferencia) {
   if (!horaReferencia) return horarios.filter((h) => h.disponivel).slice(0, 3);
   const referencia = horaParaMinutos(String(horaReferencia).slice(0, 5));
@@ -105,9 +138,9 @@ function sugerirAlternativas(horarios, horaReferencia) {
 }
 
 /**
- * Regra central: par de mesas + capacidade global por faixa + bloqueio de 90 min.
- * Qualquer reserva ativa cujo intervalo [inicio, fim) cruze a faixa desejada
- * ocupa a mesa e conta pessoas no limite global do horário.
+ * Regra central: capacidade global por faixa + bloqueio de 90 min.
+ * Alocação gulosa por capacidade: ocupa menor mesa/combinação que caiba.
+ * Suporta combinação de até 2 mesas para grupos grandes, sem conflitos.
  */
 async function calcularDisponibilidade(data, quantidadePessoas, excluirReservaId = null) {
   const pessoas = validarEntradaDataPessoas(data, quantidadePessoas);
@@ -163,7 +196,7 @@ async function calcularDisponibilidade(data, quantidadePessoas, excluirReservaId
     const mesasOcupadas = new Set(conflitantes.map((reserva) => Number(reserva.mesa_id)));
     const mesasLivres = mesas
       .filter((mesa) => Number(mesa.capacidade) >= pessoas && !mesasOcupadas.has(Number(mesa.id)))
-      .sort((a, b) => Number(a.capacidade) - Number(b.capacidade));
+      .sort((a, b) => Number(a.capacidade) - Number(b.capacidade) || Number(a.numero_mesa) - Number(b.numero_mesa));
     const excedeuLimite = ocupantes + pessoas > Number(configuracao.capacidade_por_horario);
     const horarioPassou = ehHoje && inicio <= agoraMinutos;
 
@@ -226,6 +259,19 @@ export const reservaService = {
     if (!validarHora(String(hora_inicio || '').slice(0, 5))) {
       throw AppError.badRequest('Horário inválido.', 'HORA_INVALIDA');
     }
+    const nome = String(nome_completo || '').trim().replace(/\s+/g, ' ');
+    const partesNome = nome.split(' ').filter(Boolean);
+    if (
+      nome.length < 3 ||
+      nome.length > 100 ||
+      !/^[A-Za-zÀ-ÖØ-öø-ÿ' -]+$/.test(nome) ||
+      partesNome.length < 2
+    ) {
+      throw AppError.badRequest(
+        'Informe nome e sobrenome válidos (apenas letras, espaços, hífen ou apóstrofo, até 100 caracteres).',
+        'NOME_INVALIDO',
+      );
+    }
     if (!validarTelefone(telefone)) {
       throw AppError.badRequest('Informe um telefone com DDD válido.', 'TELEFONE_INVALIDO');
     }
@@ -255,23 +301,22 @@ export const reservaService = {
 
     const telefoneNormalizado = normalizarTelefone(telefone);
     const cpfNormalizado = cpf ? String(cpf).trim() || null : null;
+    const nomeNormalizado = nome;
 
     const id = await withTransaction(async (connection) => {
       let cliente = await clienteRepository.buscarPorTelefone(telefoneNormalizado, connection);
       if (cliente) {
-        await clienteRepository.atualizar(cliente.id, { nome_completo, cpf: cpfNormalizado }, connection);
+        await clienteRepository.atualizar(cliente.id, { nome_completo: nomeNormalizado, cpf: cpfNormalizado }, connection);
       } else {
         const clienteId = await clienteRepository.criar(
-          { nome_completo, telefone: telefoneNormalizado, cpf: cpfNormalizado },
+          { nome_completo: nomeNormalizado, telefone: telefoneNormalizado, cpf: cpfNormalizado },
           connection,
         );
         cliente = { id: clienteId };
       }
 
-      const codigo = gerarCodigoReserva(String(data).slice(0, 10));
-      const reservaId = await reservaRepository.criar(
+      const { reservaId, codigo } = await criarReservaComCodigoUnico(
         {
-          codigo_reserva: codigo,
           cliente_id: cliente.id,
           mesa_id: opcao.mesa.id,
           data_reserva: data,
@@ -347,11 +392,45 @@ export const reservaService = {
     });
   },
 
+  async verificarIdentidadeAlteracao(id, dados, ip = 'unknown') {
+    const reservaId = inteiroPositivo(id, 'id');
+    const cpf = String(dados?.cpf ?? '');
+    const telefone = String(dados?.telefone ?? '');
+
+    if (!cpfTemFormatoValido(cpf)) {
+      throw AppError.badRequest('Informe um CPF válido com 11 dígitos.', 'CPF_INVALIDO');
+    }
+    const telDigitos = normalizarTelefone(telefone);
+    if (telDigitos.length < 10 || telDigitos.length > 11) {
+      throw AppError.badRequest('Informe um telefone com DDD válido.', 'TELEFONE_INVALIDO');
+    }
+
+    const chave = `${ip}|${reservaId}`;
+    const tentativas = registrarTentativaVerificacao(chave);
+    if (tentativas > VERIFICACAO_MAX_TENTATIVAS) {
+      throw AppError.badRequest(
+        'Muitas tentativas de verificação. Aguarde alguns minutos e tente novamente.',
+        'MUITAS_TENTATIVAS',
+      );
+    }
+
+    const reserva = await reservaRepository.buscarPorId(reservaId);
+    // Reserva inexistente ou dados divergentes: mesma resposta genérica.
+    if (!reserva || !STATUS_ATIVOS.includes(reserva.status) || !verificarIdentidadeReserva(reserva, cpf, telefone)) {
+      throw AppError.forbidden(MENSAGEM_VERIFICACAO_GENERICA, 'DADOS_NAO_CONFIRMADOS');
+    }
+
+    limparTentativasVerificacao(chave);
+    const token = gerarTokenAlteracao(reservaId);
+    return { verificado: true, token_alteracao: token, expira_em_minutos: 15 };
+  },
+
   async alterarPublico(id, dados) {
-    const { termo, data_reserva: data, hora_inicio, qtd_pessoas } = dados;
+    const { token_alteracao: tokenAlteracao, data_reserva: data, hora_inicio, qtd_pessoas } = dados;
     const reserva = await reservaRepository.buscarPorId(id);
     if (!reserva) throw AppError.notFound('Reserva não encontrada.', 'RESERVA_NAO_ENCONTRADA');
-    verificarPropriedade(reserva, termo);
+    // Exige autorização temporária emitida pelo endpoint de verificação.
+    validarTokenAlteracao(tokenAlteracao, id);
 
     const { configuracao } = await configServiceBuscarRegras();
     if (!verificarPrazo(reserva, configuracao.cancelamento_horas)) {
@@ -523,6 +602,28 @@ export const reservaService = {
     return { id: Number(id), removido: true };
   },
 };
+
+async function criarReservaComCodigoUnico(dados, connection) {
+  const MAX_TENTATIVAS = 10;
+  for (let tentativa = 0; tentativa < MAX_TENTATIVAS; tentativa += 1) {
+    const codigo = gerarCodigoReserva();
+    // Verifica colisão antes de salvar; o índice UNIQUE do banco é a garantia final.
+    if (await reservaRepository.existeCodigo(codigo, connection)) continue;
+    try {
+      const reservaId = await reservaRepository.criar(
+        { codigo_reserva: codigo, ...dados },
+        connection,
+      );
+      return { reservaId, codigo };
+    } catch (erro) {
+      if (erro.code === 'ER_DUP_ENTRY' && tentativa < MAX_TENTATIVAS - 1) {
+        continue;
+      }
+      throw erro;
+    }
+  }
+  throw AppError.conflict('Não foi possível gerar um código de reserva único.', 'CODIGO_RESERVA_COLISAO');
+}
 
 // Mantém o service autocontido sem criar dependência circular com configService.
 async function configServiceBuscarRegras() {

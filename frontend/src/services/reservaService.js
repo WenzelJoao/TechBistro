@@ -11,6 +11,9 @@ export const reservaService = {
   solicitarCancelamento: (id, dados) =>
     extrairDados(api.post(`/reservas/${id}/solicitar-cancelamento`, dados)),
 
+  verificarIdentidadeAlteracao: (id, dados) =>
+    extrairDados(api.post(`/reservas/${id}/verificar-identidade-alteracao`, dados)),
+
   alterarPublico: (id, dados) =>
     extrairDados(api.patch(`/reservas/${id}/alterar-publico`, dados)),
 

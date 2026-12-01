@@ -71,12 +71,13 @@ export const solicitacaoCancelamentoRepository = {
   /** Status mais recente por reserva, usado na consulta pública. */
   async listarStatusPorReservas(ids) {
     if (!ids.length) return [];
+    const placeholders = ids.map(() => '?').join(', ');
     return query(
       `SELECT s.reserva_id, s.status, s.solicitado_em
          FROM solicitacoes_cancelamento s
-        WHERE s.reserva_id IN (?)
+        WHERE s.reserva_id IN (${placeholders})
         ORDER BY FIELD(s.status, 'pendente', 'aprovada', 'recusada'), s.solicitado_em DESC`,
-      [ids],
+      ids.map((id) => Number(id)),
     );
   },
 
