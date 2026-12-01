@@ -8,14 +8,17 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Moon,
   ReceiptText,
   ScrollText,
   Settings2,
+  Sun,
   Users,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext.jsx';
+import { useTheme } from '../../contexts/ThemeContext.jsx';
 
 const ITENS = [
   { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, fim: true },
@@ -37,6 +40,7 @@ const ITENS = [
 export default function PrivateLayout() {
   const [menuAberto, setMenuAberto] = useState(false);
   const { usuario, isAdmin, logout } = useAuth();
+  const { tema, alternarTema } = useTheme();
   const localizacao = useLocation();
   const navegar = useNavigate();
 
@@ -151,11 +155,22 @@ export default function PrivateLayout() {
             <p className="text-[10px] uppercase tracking-luxo text-gold/80">Painel TechBistro</p>
             <h1 className="font-serif text-xl text-ivory sm:text-2xl">{atual?.label || 'Visão geral'}</h1>
           </div>
-          <div className="hidden text-right sm:block">
-            <p className="text-xs text-ivory/70">{usuario?.nome}</p>
-            <p className="text-[10px] uppercase tracking-wide text-ivory/35">
-              {isAdmin ? 'Administrador' : 'Funcionário'}
-            </p>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={alternarTema}
+              className="rounded-lg border border-gold/25 p-2 text-gold transition hover:bg-gold/10"
+              aria-label={tema === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
+              title={tema === 'dark' ? 'Modo claro' : 'Modo escuro'}
+            >
+              {tema === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <div className="hidden text-right sm:block">
+              <p className="text-xs text-ivory/70">{usuario?.nome}</p>
+              <p className="text-[10px] uppercase tracking-wide text-ivory/35">
+                {isAdmin ? 'Administrador' : 'Funcionário'}
+              </p>
+            </div>
           </div>
         </header>
         <main className="px-5 py-8 sm:px-8 lg:px-10">
